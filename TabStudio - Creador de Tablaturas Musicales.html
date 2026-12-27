@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TabStudio — Creador de Tablaturas Musicales (Cuatro Cítola DADG)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#090d16',
+                            900: '#0f172a',
+                            850: '#131c31',
+                            800: '#1e293b',
+                            700: '#334155',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .tab-string-line {
+            background: linear-gradient(to bottom, transparent 47%, #475569 47%, #475569 53%, transparent 53%);
+        }
+        .tab-string-line.active-beat {
+            background: linear-gradient(to bottom, transparent 45%, #818cf8 45%, #818cf8 55%, transparent 55%);
+        }
+        @media print {
+            body { background: #fff !important; color: #000 !important; }
+            header, #libraryDrawer, #exportModal, #audioModal, #noteEditorModal, #toast { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-studio-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- Barra Superior -->
+    <header class="sticky top-0 z-30 bg-studio-900/90 backdrop-blur-md border-b border-studio-800 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Marca y Título -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="music-2" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base font-bold tracking-tight text-white leading-none">TabStudio</h1>
+                        <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">DADG</span>
+                    </div>
+                    <input id="songTitle" type="text" value="Melodía en Cuatro Cítola" aria-label="Título de la canción"
+                        class="mt-1 bg-transparent text-xs text-slate-300 hover:text-white focus:text-white focus:outline-none border-b border-transparent focus:border-indigo-500 transition-colors w-48 sm:w-64">
+                </div>
+            </div>
+
+            <!-- Autor -->
+            <div class="hidden lg:flex items-center gap-2 text-xs text-slate-400">
+                <span>Autor:</span>
+                <input id="songAuthor" type="text" value="Intérprete" aria-label="Autor"
+                    class="bg-studio-950 border border-studio-800 rounded-lg px-2.5 py-1 text-slate-200 focus:outline-none focus:border-indigo-500 w-36">
+            </div>
+
+            <!-- Acciones principales -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+                <button id="btnAudioImport" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs sm:text-sm font-medium text-emerald-300 transition-colors" title="Convertir audio o grabación a tablatura">
+                    <i data-lucide="audio-waveform" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Audio → Tab</span>
+                </button>
+                <button id="btnLibrary" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs sm:text-sm font-medium text-slate-300 transition-colors" title="Mis canciones guardadas">
+                    <i data-lucide="library" class="w-4 h-4 text-indigo-400"></i>
+                    <span class="hidden md:inline">Biblioteca</span>
+                </button>
+                <button id="btnUndo" class="p-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-slate-300 disabled:opacity-40 transition-colors" title="Deshacer (Ctrl+Z)" disabled>
+                    <i data-lucide="undo-2" class="w-4 h-4"></i>
+                </button>
+                <button id="btnRedo" class="p-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-slate-300 disabled:opacity-40 transition-colors" title="Rehacer (Ctrl+Y)" disabled>
+                    <i data-lucide="redo-2" class="w-4 h-4"></i>
+                </button>
+                <button id="btnExample" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs sm:text-sm font-medium text-slate-300 transition-colors" title="Cargar riff de ejemplo">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                    <span class="hidden sm:inline">Ejemplo</span>
+                </button>
+                <button id="btnClear" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-studio-800 hover:bg-rose-500/20 hover:border-rose-500/50 hover:text-rose-300 border border-studio-700 text-xs sm:text-sm font-medium text-slate-300 transition-colors" title="Limpiar toda la tablatura">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Limpiar</span>
+                </button>
+                <button id="btnExport" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-medium text-white shadow-md shadow-indigo-500/20 transition-all">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span>Exportar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 flex flex-col gap-5">
+
+        <!-- Panel de Control: Instrumento, Transporte y Práctica -->
+        <section class="bg-studio-900 border border-studio-800 rounded-2xl p-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <!-- Selector de Instrumento -->
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-medium text-slate-400 mr-1">Instrumento:</span>
+                    <button data-instrument="citola" class="inst-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white border border-indigo-500 transition-all">
+                        Cuatro Cítola <span class="opacity-80 font-mono ml-1">DADG</span>
+                    </button>
+                    <button data-instrument="guitar" class="inst-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-studio-800 text-slate-300 border border-studio-700 hover:bg-studio-700 transition-all">
+                        Guitarra <span class="opacity-75 font-mono ml-1">EADGBE</span>
+                    </button>
+                    <button data-instrument="bass" class="inst-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-studio-800 text-slate-300 border border-studio-700 hover:bg-studio-700 transition-all">
+                        Bajo <span class="opacity-75 font-mono ml-1">EADG</span>
+                    </button>
+                    <button data-instrument="ukulele" class="inst-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-studio-800 text-slate-300 border border-studio-700 hover:bg-studio-700 transition-all">
+                        Ukelele <span class="opacity-75 font-mono ml-1">GCEA</span>
+                    </button>
+                </div>
+
+                <!-- Control de BPM -->
+                <div class="flex items-center gap-3 bg-studio-950 border border-studio-800 rounded-xl px-3 py-1.5">
+                    <i data-lucide="gauge" class="w-4 h-4 text-indigo-400"></i>
+                    <label for="bpmRange" class="text-xs font-medium text-slate-400">BPM</label>
+                    <input id="bpmRange" type="range" min="40" max="220" value="110" class="w-24 accent-indigo-500 cursor-pointer">
+                    <span id="bpmValue" class="font-mono text-sm font-bold text-white w-9 text-right">110</span>
+                </div>
+
+                <!-- Controles de Reproducción -->
+                <div class="flex items-center gap-2">
+                    <button id="btnPlay" class="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg shadow-emerald-600/20 transition-all active:scale-95">
+                        <i data-lucide="play" class="w-4 h-4 fill-current" id="playIcon"></i>
+                        <span id="playText">Reproducir</span>
+                    </button>
+                    <button id="btnStop" class="p-2.5 rounded-xl bg-studio-800 hover:bg-studio-700 border border-studio-700 text-slate-300 transition-colors" title="Detener y volver al inicio">
+                        <i data-lucide="square" class="w-4 h-4 fill-current"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de herramientas de Práctica -->
+            <div class="w-full pt-3 mt-3 border-t border-studio-800/80 flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <button id="btnMetronome" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-studio-950 hover:bg-studio-800 border border-studio-700 text-xs font-medium text-slate-400 transition-colors" title="Activar/desactivar clic de metrónomo">
+                    <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                    <span>Metrónomo</span>
+                </button>
+                <button id="btnCountIn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-studio-950 hover:bg-studio-800 border border-studio-700 text-xs font-medium text-slate-400 transition-colors" title="Conteo previo de 1 compás antes de reproducir">
+                    <i data-lucide="list-ordered" class="w-3.5 h-3.5"></i>
+                    <span>Conteo 1-2-3-4</span>
+                </button>
+                <div class="flex items-center gap-1.5 bg-studio-950 border border-studio-700 rounded-lg px-2 py-1">
+                    <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Vel:</span>
+                    <select id="speedSelect" class="bg-transparent text-xs font-mono font-bold text-indigo-400 focus:outline-none cursor-pointer">
+                        <option value="0.5" class="bg-studio-900">0.5x</option>
+                        <option value="0.75" class="bg-studio-900">0.75x</option>
+                        <option value="1" selected class="bg-studio-900">1.0x</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-1.5 bg-studio-950 border border-studio-700 rounded-lg px-2 py-1">
+                    <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Compás:</span>
+                    <select id="timeSigSelect" class="bg-transparent text-xs font-mono font-bold text-amber-400 focus:outline-none cursor-pointer">
+                        <option value="4/4" selected class="bg-studio-900">4/4</option>
+                        <option value="3/4" class="bg-studio-900">3/4</option>
+                        <option value="6/8" class="bg-studio-900">6/8</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-1.5 bg-studio-950 border border-studio-700 rounded-lg px-2 py-1">
+                    <button id="btnLoop" class="flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-white transition-colors" title="Activar bucle en un rango de compases">
+                        <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                        <span>Bucle</span>
+                    </button>
+                    <span class="text-[10px] text-slate-500">C</span>
+                    <input type="number" id="loopStart" min="1" max="16" value="1" class="w-7 bg-studio-900 border border-studio-700 rounded text-center text-[11px] font-mono text-white">
+                    <span class="text-[10px] text-slate-500">-</span>
+                    <input type="number" id="loopEnd" min="1" max="16" value="2" class="w-7 bg-studio-900 border border-studio-700 rounded text-center text-[11px] font-mono text-white">
+                </div>
+                <span class="ml-auto text-[10px] text-emerald-400/80 flex items-center gap-1">
+                    <i data-lucide="cloud-check" class="w-3.5 h-3.5"></i>
+                    <span>Guardado automático</span>
+                </span>
+            </div>
+        </section>
+
+        <!-- Barra de Herramientas de Edición y Compases -->
+        <section class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Paleta Rápida de Técnicas -->
+            <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs text-slate-400 mr-1">Técnicas rápidas:</span>
+                <button data-tech="h" class="tech-btn px-2.5 py-1 rounded-md bg-studio-850 hover:bg-indigo-600/30 border border-studio-700 text-xs font-mono text-indigo-300 transition-colors" title="Hammer-on">h</button>
+                <button data-tech="p" class="tech-btn px-2.5 py-1 rounded-md bg-studio-850 hover:bg-indigo-600/30 border border-studio-700 text-xs font-mono text-indigo-300 transition-colors" title="Pull-off">p</button>
+                <button data-tech="/" class="tech-btn px-2.5 py-1 rounded-md bg-studio-850 hover:bg-indigo-600/30 border border-studio-700 text-xs font-mono text-indigo-300 transition-colors" title="Slide arriba">/</button>
+                <button data-tech="\" class="tech-btn px-2.5 py-1 rounded-md bg-studio-850 hover:bg-indigo-600/30 border border-studio-700 text-xs font-mono text-indigo-300 transition-colors" title="Slide abajo">\</button>
+                <button data-tech="b" class="tech-btn px-2.5 py-1 rounded-md bg-studio-850 hover:bg-indigo-600/30 border border-studio-700 text-xs font-mono text-indigo-300 transition-colors" title="Bend">b</button>
+                <button data-tech="~" class="tech-btn px-2.5 py-1 rounded-md bg-studio-850 hover:bg-indigo-600/30 border border-studio-700 text-xs font-mono text-indigo-300 transition-colors" title="Vibrato">~</button>
+                <button data-tech="x" class="tech-btn px-2.5 py-1 rounded-md bg-studio-850 hover:bg-rose-600/30 border border-studio-700 text-xs font-mono text-rose-300 transition-colors" title="Mute">x</button>
+            </div>
+
+            <!-- Botones de Compases -->
+            <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 mr-1">Compases: <strong id="measureCount" class="text-white">2</strong></span>
+                <button id="btnDuplicateMeasure" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-300 transition-colors" title="Duplicar el último compás">
+                    <i data-lucide="copy-plus" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Duplicar</span>
+                </button>
+                <button id="btnRemoveMeasure" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-300 transition-colors">
+                    <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                    <span>Quitar</span>
+                </button>
+                <button id="btnAddMeasure" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-indigo-600/20 hover:border-indigo-500/50 hover:text-indigo-300 border border-studio-700 text-xs font-medium text-slate-300 transition-colors">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Añadir compás</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Editor de Tablatura -->
+        <section class="bg-studio-900 border border-studio-800 rounded-2xl p-4 sm:p-6 shadow-2xl overflow-hidden">
+            <div id="tabGridContainer" class="overflow-x-auto pb-3 select-none"></div>
+            <div class="mt-4 pt-3 border-t border-studio-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <div class="flex items-center gap-4 flex-wrap">
+                    <span><kbd class="px-1.5 py-0.5 rounded bg-studio-800 text-slate-200 font-mono text-[11px]">Clic</kbd> o <kbd class="px-1.5 py-0.5 rounded bg-studio-800 text-slate-200 font-mono text-[11px]">Enter</kbd> editar traste</span>
+                    <span><kbd class="px-1.5 py-0.5 rounded bg-studio-800 text-slate-200 font-mono text-[11px]">Flechas</kbd> moverse</span>
+                    <span><kbd class="px-1.5 py-0.5 rounded bg-studio-800 text-slate-200 font-mono text-[11px]">Supr</kbd> borrar</span>
+                    <span><kbd class="px-1.5 py-0.5 rounded bg-studio-800 text-slate-200 font-mono text-[11px]">Espacio</kbd> reproducir/pausar</span>
+                </div>
+                <span id="tuningInfo" class="font-mono text-indigo-300">Afinación: G4 - D4 - A3 - D3</span>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Editor de Celda -->
+    <div id="noteEditorModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-studio-900 border border-studio-700 rounded-2xl w-full max-w-sm p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-bold text-white" id="modalTitle">Editar Nota</h3>
+                <button id="closeNoteModal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <input id="noteInput" type="text" maxlength="5" placeholder="Ej: 0, 3, 12, 5h7"
+                class="w-full bg-studio-950 border border-studio-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-center font-mono text-2xl font-bold text-white focus:outline-none mb-4">
+            <div class="grid grid-cols-6 gap-1.5 mb-4">
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="0">0</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="1">1</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="2">2</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="3">3</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="5">5</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="7">7</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="9">9</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="12">12</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="h">h</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="p">p</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-indigo-600 text-xs font-mono font-semibold" data-val="/">/</button>
+                <button class="fret-preset py-2 rounded-lg bg-studio-800 hover:bg-rose-600 text-xs font-mono font-semibold text-rose-300" data-val="">Borrar</button>
+            </div>
+            <div class="flex gap-2">
+                <button id="cancelNoteBtn" class="flex-1 py-2.5 rounded-xl bg-studio-800 hover:bg-studio-700 text-sm font-medium text-slate-300">Cancelar</button>
+                <button id="saveNoteBtn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Conversor Audio a Tablatura -->
+    <div id="audioModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-studio-900 border border-studio-700 rounded-2xl w-full max-w-xl p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="audio-waveform" class="w-5 h-5 text-emerald-400"></i>
+                    <h3 class="text-base font-bold text-white">Conversor de Audio a Tablatura</h3>
+                </div>
+                <button id="closeAudioModal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-slate-400 mb-4">Sube una melodía (MP3, WAV, M4A, OGG) o graba con tu micrófono para convertirla en tablatura para tu <strong class="text-indigo-300">Cuatro Cítola (DADG)</strong>.</p>
+            <label class="flex flex-col items-center justify-center border-2 border-dashed border-studio-700 hover:border-emerald-500/60 rounded-xl p-5 cursor-pointer bg-studio-950/60 transition-colors mb-4">
+                <i data-lucide="upload-cloud" class="w-7 h-7 text-emerald-400 mb-2"></i>
+                <span id="audioFileName" class="text-xs font-medium text-slate-200">Selecciona o arrastra un archivo de audio</span>
+                <input id="audioFileInput" type="file" accept="audio/*" class="hidden">
+            </label>
+            <div class="flex items-center gap-3 mb-4">
+                <button id="btnRecordAudio" class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-xs font-semibold text-rose-300">
+                    <i data-lucide="mic" class="w-4 h-4"></i>
+                    <span id="recordText">Grabar Micrófono</span>
+                </button>
+                <div class="flex items-center gap-2 bg-studio-950 border border-studio-800 rounded-xl px-3 py-2">
+                    <span class="text-xs text-slate-400">Compases:</span>
+                    <input id="audioMeasures" type="number" min="1" max="16" value="4" class="w-12 bg-transparent text-center font-mono text-sm text-white focus:outline-none">
+                </div>
+            </div>
+            <div id="audioStatus" class="text-xs text-slate-400 mb-4 min-h-[18px]"></div>
+            <div class="flex justify-end gap-2">
+                <button id="cancelAudioBtn" class="px-4 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 text-xs font-medium text-slate-300">Cerrar</button>
+                <button id="btnAnalyzeAudio" disabled class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-xs font-semibold text-white">Convertir a Tablatura</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Exportar y Compartir -->
+    <div id="exportModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-studio-900 border border-studio-700 rounded-2xl w-full max-w-2xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-white">Exportar y Compartir Tablatura</h3>
+                <button id="closeExportModal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <textarea id="asciiOutput" readonly class="w-full flex-1 min-h-[220px] bg-studio-950 border border-studio-800 rounded-xl p-4 font-mono text-xs sm:text-sm text-indigo-200 focus:outline-none resize-none leading-relaxed"></textarea>
+            <div class="flex flex-wrap items-center justify-end gap-2 mt-4">
+                <button id="btnShareUrl" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-xs font-semibold text-purple-300">
+                    <i data-lucide="link" class="w-4 h-4"></i><span>Enlace URL</span>
+                </button>
+                <button id="btnExportJson" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-xs font-semibold text-amber-300">
+                    <i data-lucide="file-json" class="w-4 h-4"></i><span>.json</span>
+                </button>
+                <button id="btnPrintPdf" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-semibold text-slate-200">
+                    <i data-lucide="printer" class="w-4 h-4"></i><span>PDF</span>
+                </button>
+                <button id="btnDownloadTxt" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-semibold text-slate-200">
+                    <i data-lucide="download" class="w-4 h-4"></i><span>.txt</span>
+                </button>
+                <button id="btnCopyAscii" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">
+                    <i data-lucide="copy" class="w-4 h-4"></i><span>Copiar ASCII</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel Lateral Biblioteca -->
+    <div id="libraryDrawer" class="hidden fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm">
+        <div class="bg-studio-900 border-l border-studio-700 w-full max-w-sm h-full flex flex-col shadow-2xl p-5">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-studio-800">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="library" class="w-5 h-5 text-indigo-400"></i>
+                    <h3 class="text-base font-bold text-white">Biblioteca de Canciones</h3>
+                </div>
+                <button id="btnCloseLibrary" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-studio-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="flex gap-2 mb-4">
+                <button id="btnSaveToLibrary" class="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i><span>Guardar actual</span>
+                </button>
+                <label class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-semibold text-slate-200 cursor-pointer">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>Importar</span>
+                    <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden">
+                </label>
+            </div>
+            <div id="libraryList" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-studio-800 border border-indigo-500/50 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-2xl"></div>
+
+    <script>
+        // Configuración de instrumentos (orden de arriba a abajo: aguda a grave)
+        const INSTRUMENTS = {
+            citola: { name: 'Cuatro Cítola', strings: ['G', 'D', 'A', 'D'], freqs: [392.00, 293.66, 220.00, 146.83], label: 'G4 - D4 - A3 - D3' },
+            guitar: { name: 'Guitarra', strings: ['e', 'B', 'G', 'D', 'A', 'E'], freqs: [329.63, 246.94, 196.00, 146.83, 110.00, 82.41], label: 'E4 - B3 - G3 - D3 - A2 - E2' },
+            bass:   { name: 'Bajo', strings: ['G', 'D', 'A', 'E'], freqs: [98.00, 73.42, 55.00, 41.20], label: 'G2 - D2 - A1 - E1' },
+            ukulele:{ name: 'Ukelele', strings: ['A', 'E', 'C', 'G'], freqs: [440.00, 329.63, 261.63, 392.00], label: 'A4 - E4 - C4 - G4' }
+        };
+
+        const STORAGE_KEY = 'tabstudio_autosave_v1';
+        const LIBRARY_KEY = 'tabstudio_library_v1';
+        let BEATS_PER_MEASURE = 8;
+
+        let state = {
+            instrument: 'citola',
+            measures: 2,
+            bpm: 110,
+            timeSig: '4/4',
+            speed: 1,
+            metronome: false,
+            countIn: false,
+            loopEnabled: false,
+            loopStart: 1,
+            loopEnd: 2,
+            annotations: {},
+            grid: {},
+            isPlaying: false,
+            currentBeat: -1,
+            playInterval: null,
+            editingCell: null,
+            selectedCell: { s: 0, b: 0 },
+            history: [],
+            redoStack: []
+        };
+
+        let audioCtx = null;
+        let loadedAudioBuffer = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+
+        function getAudioContext() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+        }
+
+        function playNote(stringIdx, fretText) {
+            const match = String(fretText).match(/\d+/);
+            if (!match) return;
+            const fret = parseInt(match[0], 10);
+            const baseFreq = INSTRUMENTS[state.instrument].freqs[stringIdx];
+            const freq = baseFreq * Math.pow(2, fret / 12);
+            const ctx = getAudioContext();
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.6);
+        }
+
+        function playMetronomeClick(accent) {
+            const ctx = getAudioContext();
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(accent ? 1200 : 850, now);
+            gain.gain.setValueAtTime(accent ? 0.16 : 0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.05);
+        }
+
+        function pushHistory() {
+            state.history.push(JSON.stringify({ grid: state.grid, measures: state.measures, annotations: state.annotations }));
+            if (state.history.length > 40) state.history.shift();
+            state.redoStack = [];
+            updateHistoryButtons();
+        }
+
+        function updateHistoryButtons() {
+            document.getElementById('btnUndo').disabled = state.history.length === 0;
+            document.getElementById('btnRedo').disabled = state.redoStack.length === 0;
+        }
+
+        function undo() {
+            if (!state.history.length) return;
+            state.redoStack.push(JSON.stringify({ grid: state.grid, measures: state.measures, annotations: state.annotations }));
+            const prev = JSON.parse(state.history.pop());
+            state.grid = prev.grid;
+            state.measures = prev.measures;
+            state.annotations = prev.annotations || {};
+            updateHistoryButtons();
+            renderGrid();
+            saveAuto();
+        }
+
+        function redo() {
+            if (!state.redoStack.length) return;
+            state.history.push(JSON.stringify({ grid: state.grid, measures: state.measures, annotations: state.annotations }));
+            const next = JSON.parse(state.redoStack.pop());
+            state.grid = next.grid;
+            state.measures = next.measures;
+            state.annotations = next.annotations || {};
+            updateHistoryButtons();
+            renderGrid();
+            saveAuto();
+        }
+
+        function saveAuto() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    title: document.getElementById('songTitle').value,
+                    author: document.getElementById('songAuthor').value,
+                    instrument: state.instrument,
+                    measures: state.measures,
+                    bpm: state.bpm,
+                    timeSig: state.timeSig,
+                    grid: state.grid,
+                    annotations: state.annotations
+                }));
+            } catch (e) {}
+        }
+
+        function applyProjectData(data) {
+            if (data.title) document.getElementById('songTitle').value = data.title;
+            if (data.author) document.getElementById('songAuthor').value = data.author;
+            if (data.instrument && INSTRUMENTS[data.instrument]) state.instrument = data.instrument;
+            if (data.measures) state.measures = data.measures;
+            if (data.bpm) {
+                state.bpm = data.bpm;
+                document.getElementById('bpmRange').value = data.bpm;
+                document.getElementById('bpmValue').textContent = data.bpm;
+            }
+            if (data.timeSig) {
+                state.timeSig = data.timeSig;
+                BEATS_PER_MEASURE = data.timeSig === '4/4' ? 8 : 6;
+                document.getElementById('timeSigSelect').value = data.timeSig;
+            }
+            state.grid = data.grid || {};
+            state.annotations = data.annotations || {};
+            document.querySelectorAll('.inst-btn').forEach(b => {
+                const active = b.dataset.instrument === state.instrument;
+                b.classList.toggle('bg-indigo-600', active);
+                b.classList.toggle('text-white', active);
+                b.classList.toggle('border-indigo-500', active);
+                b.classList.toggle('bg-studio-800', !active);
+                b.classList.toggle('text-slate-300', !active);
+            });
+            renderGrid();
+        }
+
+        function loadAutoOrUrl() {
+            if (window.location.hash.startsWith('#tab=')) {
+                try {
+                    const data = JSON.parse(decodeURIComponent(escape(atob(window.location.hash.slice(5)))));
+                    applyProjectData(data);
+                    showToast('Tablatura cargada desde enlace');
+                    return true;
+                } catch (e) {}
+            }
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                applyProjectData(JSON.parse(raw));
+                return true;
+            } catch (e) { return false; }
+        }
+
+        function renderGrid() {
+            const inst = INSTRUMENTS[state.instrument];
+            const totalBeats = state.measures * BEATS_PER_MEASURE;
+            document.getElementById('measureCount').textContent = state.measures;
+            document.getElementById('tuningInfo').textContent = `Afinación: ${inst.label}`;
+
+            let html = '<div class="min-w-max">';
+            inst.strings.forEach((name, s) => {
+                html += `<div class="flex items-center h-11"><div class="w-10 shrink-0 font-mono text-sm font-bold text-indigo-300 text-center">${name}</div>`;
+                for (let b = 0; b < totalBeats; b++) {
+                    const isMeasureStart = b > 0 && b % BEATS_PER_MEASURE === 0;
+                    const val = state.grid[`${s}_${b}`] || '';
+                    const isSelected = state.selectedCell.s === s && state.selectedCell.b === b;
+                    html += `
+                        <button type="button" data-s="${s}" data-b="${b}"
+                            class="tab-cell relative w-11 h-11 shrink-0 tab-string-line flex items-center justify-center focus:outline-none ${isMeasureStart ? 'border-l-2 border-studio-500' : ''}">
+                            <span class="cell-value font-mono text-sm font-bold px-1.5 py-0.5 rounded ${val ? 'bg-studio-950 text-emerald-300 border border-emerald-500/40 shadow-sm' : 'text-transparent'} ${isSelected ? 'ring-2 ring-indigo-400' : ''}">${val || '-'}</span>
+                        </button>`;
+                }
+                html += '</div>';
+            });
+
+            html += '<div class="flex items-center mt-2 pt-2 border-t border-studio-800/60"><div class="w-10 shrink-0 text-[9px] uppercase text-slate-500 text-center">Letra</div>';
+            for (let m = 0; m < state.measures; m++) {
+                const ann = state.annotations[m] || '';
+                html += `<div class="shrink-0 ${m > 0 ? 'border-l-2 border-studio-600 pl-1' : ''}" style="width: calc(${BEATS_PER_MEASURE} * 2.75rem);">
+                    <input type="text" data-ann="${m}" value="${ann.replace(/"/g, '&quot;')}" placeholder="Ej: Coro, Rasgueo..."
+                        class="measure-ann w-full bg-studio-950/60 border border-transparent focus:border-indigo-500/60 rounded px-2 py-1 text-[11px] text-amber-300 placeholder-slate-600 focus:outline-none">
+                </div>`;
+            }
+            html += '</div></div>';
+
+            const container = document.getElementById('tabGridContainer');
+            container.innerHTML = html;
+
+            container.querySelectorAll('.tab-cell').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const s = parseInt(btn.dataset.s, 10);
+                    const b = parseInt(btn.dataset.b, 10);
+                    state.selectedCell = { s, b };
+                    openNoteEditor(s, b);
+                });
+            });
+            container.querySelectorAll('.measure-ann').forEach(inp => {
+                inp.addEventListener('change', e => {
+                    state.annotations[parseInt(e.target.dataset.ann, 10)] = e.target.value;
+                    saveAuto();
+                });
+            });
+        }
+
+        function openNoteEditor(s, b) {
+            state.editingCell = { s, b };
+            const inst = INSTRUMENTS[state.instrument];
+            document.getElementById('modalTitle').textContent = `Cuerda ${inst.strings[s]} — Compás ${Math.floor(b / BEATS_PER_MEASURE) + 1}`;
+            const inp = document.getElementById('noteInput');
+            inp.value = state.grid[`${s}_${b}`] || '';
+            document.getElementById('noteEditorModal').classList.remove('hidden');
+            setTimeout(() => { inp.focus(); inp.select(); }, 30);
+        }
+
+        function closeNoteEditor() {
+            document.getElementById('noteEditorModal').classList.add('hidden');
+            state.editingCell = null;
+        }
+
+        function saveNote() {
+            if (!state.editingCell) return;
+            pushHistory();
+            const { s, b } = state.editingCell;
+            const val = document.getElementById('noteInput').value.trim();
+            if (val === '') delete state.grid[`${s}_${b}`];
+            else { state.grid[`${s}_${b}`] = val; playNote(s, val); }
+            closeNoteEditor();
+            renderGrid();
+            saveAuto();
+        }
+
+        function highlightBeat(beat) {
+            document.querySelectorAll('.tab-cell').forEach(el => {
+                el.classList.toggle('active-beat', parseInt(el.dataset.b, 10) === beat);
+            });
+        }
+
+        function pausePlayback() {
+            state.isPlaying = false;
+            clearInterval(state.playInterval);
+            document.getElementById('playText').textContent = 'Reproducir';
+        }
+
+        function startPlayback() {
+            if (state.isPlaying) { pausePlayback(); return; }
+            getAudioContext();
+            state.isPlaying = true;
+            document.getElementById('playText').textContent = 'Pausar';
+            const totalBeats = state.measures * BEATS_PER_MEASURE;
+            const stepMs = (60 / (state.bpm * state.speed) / 2) * 1000;
+
+            const runLoop = () => {
+                const tick = () => {
+                    if (!state.isPlaying) return;
+                    let next = state.currentBeat + 1;
+                    if (state.loopEnabled) {
+                        const s = Math.max(0, (state.loopStart - 1) * BEATS_PER_MEASURE);
+                        const e = Math.min(totalBeats - 1, state.loopEnd * BEATS_PER_MEASURE - 1);
+                        next = (next < s || next > e) ? s : next;
+                    } else next = next % totalBeats;
+                    state.currentBeat = next;
+                    highlightBeat(next);
+                    if (state.metronome && next % 2 === 0) playMetronomeClick(next % BEATS_PER_MEASURE === 0);
+                    const strings = INSTRUMENTS[state.instrument].strings;
+                    for (let s = 0; s < strings.length; s++) {
+                        const val = state.grid[`${s}_${next}`];
+                        if (val) playNote(s, val);
+                    }
+                };
+                tick();
+                state.playInterval = setInterval(tick, stepMs);
+            };
+
+            if (state.countIn) {
+                let c = 0;
+                playMetronomeClick(true);
+                showToast('Conteo: 1...');
+                const ci = setInterval(() => {
+                    if (!state.isPlaying) { clearInterval(ci); return; }
+                    c++;
+                    if (c < 4) { playMetronomeClick(false); showToast(`Conteo: ${c + 1}...`); }
+                    else { clearInterval(ci); runLoop(); }
+                }, stepMs * 2);
+            } else runLoop();
+        }
+
+        function buildAscii() {
+            const inst = INSTRUMENTS[state.instrument];
+            const title = document.getElementById('songTitle').value || 'Tablatura';
+            const author = document.getElementById('songAuthor').value || 'Anónimo';
+            let out = `${title} — ${author} (${inst.name} ${inst.label}, ${state.bpm} BPM, ${state.timeSig})\n\n`;
+            for (let m = 0; m < state.measures; m++) {
+                if (state.annotations[m]) out += `  [${state.annotations[m]}]\n`;
+                inst.strings.forEach((name, s) => {
+                    let line = `${name}|`;
+                    for (let i = 0; i < BEATS_PER_MEASURE; i++) {
+                        const val = state.grid[`${s}_${m * BEATS_PER_MEASURE + i}`] || '-';
+                        line += val.padEnd(2, '-');
+                    }
+                    out += line + '|\n';
+                });
+                out += '\n';
+            }
+            return out.trim();
+        }
+
+        function loadExample() {
+            pushHistory();
+            state.measures = 2;
+            state.grid = {
+                '0_0': '0', '1_2': '0', '2_4': '2', '3_6': '0',
+                '0_8': '3', '1_10': '2', '2_12': '0', '3_14': '2'
+            };
+            state.annotations = { 0: 'Intro DADG', 1: 'Respuesta' };
+            renderGrid();
+            saveAuto();
+        }
+
+        // Detección de tono por autocorrelación para Audio -> Tab
+        function autoCorrelate(buf, sampleRate) {
+            let rms = 0;
+            for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+            rms = Math.sqrt(rms / buf.length);
+            if (rms < 0.015) return -1;
+            const size = buf.length;
+            const c = new Array(size).fill(0);
+            for (let i = 0; i < size; i++) {
+                for (let j = 0; j < size - i; j++) c[i] += buf[j] * buf[j + i];
+            }
+            let d = 0;
+            while (c[d] > c[d + 1]) d++;
+            let maxVal = -1, maxPos = -1;
+            for (let i = d; i < size; i++) {
+                if (c[i] > maxVal) { maxVal = c[i]; maxPos = i; }
+            }
+            return maxPos > 0 ? sampleRate / maxPos : -1;
+        }
+
+        function freqToClosestTab(freq) {
+            const inst = INSTRUMENTS[state.instrument];
+            let best = { s: 0, fret: 0, diff: Infinity };
+            inst.freqs.forEach((base, s) => {
+                for (let fret = 0; fret <= 15; fret++) {
+                    const f = base * Math.pow(2, fret / 12);
+                    const diff = Math.abs(1200 * Math.log2(freq / f));
+                    if (diff < best.diff) best = { s, fret, diff };
+                }
+            });
+            return best.diff < 65 ? best : null;
+        }
+
+        async function convertAudioToTab() {
+            if (!loadedAudioBuffer) return;
+            const measures = Math.min(16, Math.max(1, parseInt(document.getElementById('audioMeasures').value, 10) || 4));
+            const totalBeats = measures * BEATS_PER_MEASURE;
+            const stepSec = 60 / state.bpm / 2;
+            const data = loadedAudioBuffer.getChannelData(0);
+            const sr = loadedAudioBuffer.sampleRate;
+            const win = Math.floor(sr * 0.06);
+
+            pushHistory();
+            state.measures = measures;
+            state.grid = {};
+            for (let b = 0; b < totalBeats; b++) {
+                const start = Math.floor(b * stepSec * sr);
+                if (start + win >= data.length) break;
+                const freq = autoCorrelate(data.subarray(start, start + win), sr);
+                if (freq > 60 && freq < 1600) {
+                    const mapped = freqToClosestTab(freq);
+                    if (mapped) state.grid[`${mapped.s}_${b}`] = String(mapped.fret);
+                }
+            }
+            renderGrid();
+            saveAuto();
+            document.getElementById('audioModal').classList.add('hidden');
+            showToast('Audio convertido a tablatura');
+        }
+
+        function renderLibrary() {
+            const list = document.getElementById('libraryList');
+            const items = JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]');
+            if (!items.length) {
+                list.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">No hay canciones guardadas.</p>';
+                return;
+            }
+            list.innerHTML = items.map((it, i) => `
+                <div class="bg-studio-950 border border-studio-800 rounded-xl p-3 flex flex-col gap-2">
+                    <div class="flex justify-between items-start">
+                        <div><div class="text-xs font-bold text-white">${it.title}</div><div class="text-[10px] text-slate-400">${it.author} • ${it.bpm} BPM</div></div>
+                        <button data-del="${i}" class="lib-del text-slate-500 hover:text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    <button data-open="${i}" class="lib-open w-full py-1.5 rounded-lg bg-studio-800 hover:bg-indigo-600 text-[11px] font-semibold">Abrir</button>
+                </div>`).join('');
+            lucide.createIcons();
+            list.querySelectorAll('.lib-open').forEach(b => b.addEventListener('click', () => {
+                const items = JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]');
+                applyProjectData(items[b.dataset.open]);
+                document.getElementById('libraryDrawer').classList.add('hidden');
+            }));
+            list.querySelectorAll('.lib-del').forEach(b => b.addEventListener('click', () => {
+                const items = JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]');
+                items.splice(b.dataset.del, 1);
+                localStorage.setItem(LIBRARY_KEY, JSON.stringify(items));
+                renderLibrary();
+            }));
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            if (!loadAutoOrUrl()) loadExample();
+
+            ['songTitle', 'songAuthor'].forEach(id => document.getElementById(id).addEventListener('input', saveAuto));
+
+            document.querySelectorAll('.inst-btn').forEach(btn => btn.addEventListener('click', () => {
+                state.instrument = btn.dataset.instrument;
+                applyProjectData({ ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'), instrument: state.instrument });
+                saveAuto();
+            }));
+
+            document.getElementById('bpmRange').addEventListener('input', e => {
+                state.bpm = parseInt(e.target.value, 10);
+                document.getElementById('bpmValue').textContent = state.bpm;
+                saveAuto();
+            });
+
+            document.getElementById('btnPlay').addEventListener('click', startPlayback);
+            document.getElementById('btnStop').addEventListener('click', () => { pausePlayback(); state.currentBeat = -1; highlightBeat(-1); });
+            document.getElementById('btnUndo').addEventListener('click', undo);
+            document.getElementById('btnRedo').addEventListener('click', redo);
+
+            document.getElementById('btnAddMeasure').addEventListener('click', () => { if (state.measures < 16) { pushHistory(); state.measures++; renderGrid(); saveAuto(); } });
+            document.getElementById('btnRemoveMeasure').addEventListener('click', () => { if (state.measures > 1) { pushHistory(); state.measures--; renderGrid(); saveAuto(); } });
+            document.getElementById('btnDuplicateMeasure').addEventListener('click', () => {
+                if (state.measures >= 16) return;
+                pushHistory();
+                const src = (state.measures - 1) * BEATS_PER_MEASURE;
+                const dst = state.measures * BEATS_PER_MEASURE;
+                INSTRUMENTS[state.instrument].strings.forEach((_, s) => {
+                    for (let i = 0; i < BEATS_PER_MEASURE; i++) {
+                        if (state.grid[`${s}_${src + i}`]) state.grid[`${s}_${dst + i}`] = state.grid[`${s}_${src + i}`];
+                    }
+                });
+                if (state.annotations[state.measures - 1]) state.annotations[state.measures] = state.annotations[state.measures - 1];
+                state.measures++;
+                renderGrid();
+                saveAuto();
+            });
+
+            document.getElementById('btnExample').addEventListener('click', loadExample);
+            document.getElementById('btnClear').addEventListener('click', () => { pushHistory(); state.grid = {}; state.annotations = {}; renderGrid(); saveAuto(); });
+
+            // Técnicas rápidas
+            document.querySelectorAll('.tech-btn').forEach(btn => btn.addEventListener('click', () => {
+                const { s, b } = state.selectedCell;
+                pushHistory();
+                state.grid[`${s}_${b}`] = (state.grid[`${s}_${b}`] || '') + btn.dataset.tech;
+                renderGrid();
+                saveAuto();
+            }));
+
+            // Práctica
+            document.getElementById('btnMetronome').addEventListener('click', e => { state.metronome = !state.metronome; e.currentTarget.classList.toggle('text-indigo-300', state.metronome); });
+            document.getElementById('btnCountIn').addEventListener('click', e => { state.countIn = !state.countIn; e.currentTarget.classList.toggle('text-amber-300', state.countIn); });
+            document.getElementById('speedSelect').addEventListener('change', e => { state.speed = parseFloat(e.target.value); if (state.isPlaying) { pausePlayback(); startPlayback(); } });
+            document.getElementById('timeSigSelect').addEventListener('change', e => { state.timeSig = e.target.value; BEATS_PER_MEASURE = state.timeSig === '4/4' ? 8 : 6; renderGrid(); saveAuto(); });
+            document.getElementById('btnLoop').addEventListener('click', e => {
+                state.loopEnabled = !state.loopEnabled;
+                state.loopStart = parseInt(document.getElementById('loopStart').value, 10) || 1;
+                state.loopEnd = parseInt(document.getElementById('loopEnd').value, 10) || state.measures;
+                e.currentTarget.classList.toggle('text-emerald-400', state.loopEnabled);
+            });
+
+            // Modal nota
+            document.getElementById('closeNoteModal').addEventListener('click', closeNoteEditor);
+            document.getElementById('cancelNoteBtn').addEventListener('click', closeNoteEditor);
+            document.getElementById('saveNoteBtn').addEventListener('click', saveNote);
+            document.getElementById('noteInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveNote(); });
+            document.querySelectorAll('.fret-preset').forEach(b => b.addEventListener('click', () => { document.getElementById('noteInput').value = b.dataset.val; saveNote(); }));
+
+            // Audio modal
+            document.getElementById('btnAudioImport').addEventListener('click', () => document.getElementById('audioModal').classList.remove('hidden'));
+            document.getElementById('closeAudioModal').addEventListener('click', () => document.getElementById('audioModal').classList.add('hidden'));
+            document.getElementById('cancelAudioBtn').addEventListener('click', () => document.getElementById('audioModal').classList.add('hidden'));
+            document.getElementById('audioFileInput').addEventListener('change', async e => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                document.getElementById('audioFileName').textContent = f.name;
+                document.getElementById('audioStatus').textContent = 'Decodificando audio...';
+                const arr = await f.arrayBuffer();
+                loadedAudioBuffer = await getAudioContext().decodeAudioData(arr);
+                document.getElementById('audioStatus').textContent = `Listo (${loadedAudioBuffer.duration.toFixed(1)}s).`;
+                document.getElementById('btnAnalyzeAudio').disabled = false;
+            });
+            document.getElementById('btnRecordAudio').addEventListener('click', async () => {
+                if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    recordedChunks = [];
+                    mediaRecorder = new MediaRecorder(stream);
+                    mediaRecorder.ondataavailable = e => recordedChunks.push(e.data);
+                    mediaRecorder.onstop = async () => {
+                        const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+                        loadedAudioBuffer = await getAudioContext().decodeAudioData(await blob.arrayBuffer());
+                        document.getElementById('audioStatus').textContent = 'Grabación lista para convertir.';
+                        document.getElementById('btnAnalyzeAudio').disabled = false;
+                    };
+                    mediaRecorder.start();
+                    document.getElementById('recordText').textContent = 'Detener Grabación';
+                } else {
+                    mediaRecorder.stop();
+                    mediaRecorder.stream.getTracks().forEach(t => t.stop());
+                    document.getElementById('recordText').textContent = 'Grabar Micrófono';
+                }
+            });
+            document.getElementById('btnAnalyzeAudio').addEventListener('click', convertAudioToTab);
+
+            // Exportar modal
+            document.getElementById('btnExport').addEventListener('click', () => {
+                document.getElementById('asciiOutput').value = buildAscii();
+                document.getElementById('exportModal').classList.remove('hidden');
+            });
+            document.getElementById('closeExportModal').addEventListener('click', () => document.getElementById('exportModal').classList.add('hidden'));
+            document.getElementById('btnCopyAscii').addEventListener('click', () => {
+                const ta = document.getElementById('asciiOutput');
+                ta.select();
+                document.execCommand('copy');
+                showToast('ASCII copiado');
+            });
+            document.getElementById('btnDownloadTxt').addEventListener('click', () => {
+                const blob = new Blob([buildAscii()], { type: 'text/plain;charset=utf-8' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'tablatura_citola.txt';
+                a.click();
+            });
+            document.getElementById('btnExportJson').addEventListener('click', () => {
+                const data = { title: document.getElementById('songTitle').value, author: document.getElementById('songAuthor').value, instrument: state.instrument, measures: state.measures, bpm: state.bpm, timeSig: state.timeSig, grid: state.grid, annotations: state.annotations };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'tablatura_citola.json';
+                a.click();
+            });
+            document.getElementById('btnShareUrl').addEventListener('click', () => {
+                const data = { title: document.getElementById('songTitle').value, author: document.getElementById('songAuthor').value, instrument: state.instrument, measures: state.measures, bpm: state.bpm, timeSig: state.timeSig, grid: state.grid, annotations: state.annotations };
+                const url = `${location.href.split('#')[0]}#tab=${btoa(unescape(encodeURIComponent(JSON.stringify(data))))}`;
+                const ta = document.createElement('textarea');
+                ta.value = url;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast('Enlace compartible copiado');
+            });
+            document.getElementById('btnPrintPdf').addEventListener('click', () => window.print());
+
+            // Biblioteca
+            document.getElementById('btnLibrary').addEventListener('click', () => { renderLibrary(); document.getElementById('libraryDrawer').classList.remove('hidden'); });
+            document.getElementById('btnCloseLibrary').addEventListener('click', () => document.getElementById('libraryDrawer').classList.add('hidden'));
+            document.getElementById('btnSaveToLibrary').addEventListener('click', () => {
+                const items = JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]');
+                items.unshift({ title: document.getElementById('songTitle').value || 'Sin Título', author: document.getElementById('songAuthor').value || 'Anónimo', instrument: state.instrument, measures: state.measures, bpm: state.bpm, timeSig: state.timeSig, grid: state.grid, annotations: state.annotations });
+                localStorage.setItem(LIBRARY_KEY, JSON.stringify(items));
+                renderLibrary();
+                showToast('Guardada en biblioteca');
+            });
+            document.getElementById('importJsonInput').addEventListener('change', async e => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                applyProjectData(JSON.parse(await f.text()));
+                saveAuto();
+                document.getElementById('libraryDrawer').classList.add('hidden');
+                showToast('Proyecto importado');
+            });
+
+            // Atajos teclado
+            document.addEventListener('keydown', e => {
+                if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+                if (e.code === 'Space') { e.preventDefault(); startPlayback(); }
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+            });
+        });
+    </script>
+</body>
+</html>
